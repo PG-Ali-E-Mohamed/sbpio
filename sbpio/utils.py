@@ -554,17 +554,13 @@ def scale_to_range(x: np.ndarray, a: float, b: float) -> np.ndarray:
     return a + (x - x_min) * (b - a) / (x_max - x_min)
 
 
-def tv_gamma(
-    t: np.ndarray,
-    traces: np.ndarray,
-    a: float = 0.15,
-    b: float = 0.3,
-    c: float = 1.2,
-) -> np.ndarray:
+def tv_gamma(t, traces, a=0.15, b=0.3, c=1.2):
     """Time-varying gamma gain.
 
     Applies a depth-dependent gamma correction that diminishes with
     sub-seafloor distance, progressively brightening deeper reflections.
+    The gain is sign- and zero-preserving: it is applied to absolute
+    values, zero samples remain zero, and negative samples keep their sign.
 
     Parameters
     ----------
@@ -580,13 +576,19 @@ def tv_gamma(
     Returns
     -------
     np.ndarray
-        Gained data.
+        Gained data, with sign and zeros preserved.
     """
+    traces = np.asarray(traces, dtype=float)
+    zero_mask = traces == 0
+    negative_mask = traces < 0
     tt = 1.0 - np.asarray(t, dtype=float)
     mask = tt != 1
-    if mask.any():   # guard: nothing to scale when all samples are at t=0
+    if mask.any():
         tt[mask] = scale_to_range(tt[mask], a, b)
-    return traces ** (c * tt)
+    gained = np.abs(traces) ** (c * tt)
+    gained[zero_mask] = 0.0
+    gained[negative_mask] *= -1.0
+    return gained
 
 
 def apply_tvg(
