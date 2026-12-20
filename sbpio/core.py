@@ -693,50 +693,22 @@ class sbp:
         recoverable_penetration: float = 200,
         src_projection: str = "EPSG:4326",
         out_projection: Optional[str] = None,
+        export_full_waveform: bool = False,
+        export_envelope: bool = True,
+        screenshot: bool = False,
     ) -> None:
-        """One-shot processing and export pipeline.
-
-        Applies all standard processing steps in order and writes the
-        result to a new SEG-Y file:
-
-        1. Load raw traces.
-        2. Remove duplicate traces (handled at construction).
-        3. Apply TVG gain.
-        4. Apply delay correction.
-        5. Reproject coordinates (optional).
-        6. Write SEG-Y.
-
-        Parameters
-        ----------
-        output_file : str
-            Output SEG-Y path.
-        correct_delay : bool
-            Apply recording-delay correction.
-        tvg : int, dict, callable, or False
-            TVG specification.
-            Pass ``False`` to skip gain entirely.
-        offset : float
-            Time above seafloor (ms) from which TVG is applied.
-        recoverable_penetration : float
-            Maximum sub-seafloor time (ms) to gain.
-        src_projection : str
-            EPSG code of the source coordinates (default ``'EPSG:4326'``).
-        out_projection : str, optional
-            Target EPSG code. Coordinates are reprojected when provided.
-
-        Examples
-        --------
-        ::
-
-            data = sbp("profile.segy")
-            data.write_processed(
-                "output.segy",
-                tvg={"method": 3, "kwargs": {"n": 0.2}},
-                out_projection="EPSG:32618",
+        if not export_full_waveform and not export_envelope:
+            raise ValueError(
+                "Nothing to export: export_full_waveform and "
+                "export_envelope are both False."
             )
-        """
-        self.meta["update_envelope"] = False
-        self.load(False)
+
+        if export_envelope:
+            self.meta["update_envelope"] = True
+            self.load(True)
+        else:
+            self.meta["update_envelope"] = False
+            self.load(False)
 
         if tvg is not False:
             self.tvg_gain(tvg, offset, recoverable_penetration)
@@ -745,9 +717,30 @@ class sbp:
             self.correct_delay()
 
         if out_projection is not None:
-            self.coords_2_utm(src_projection, out_projection)
+            self.navs.coords_2_utm(src_projection, out_projection)
 
-        self.write(output_file)
+        stem, dot, ext = output_file.rpartition(".")
+
+        # save the processed traces (full waveform)
+        if export_full_waveform:
+            self.write(output_file)
+            if screenshot:
+                plot_sec(self.traces)
+                plt.savefig(f"{stem}.png" if dot else f"{output_file}.png",
+                            dpi=300, bbox_inches="tight")
+                plt.close()
+
+        # save the envelope of the processed traces
+        if export_envelope:
+            envelope_file = f"{stem}_envelope.{ext}" if dot else f"{output_file}_envelope"
+            if self.envelope is None:
+                self.envelope = envelope(self.traces)
+            self.write(envelope_file, attr=self.envelope)
+            if screenshot:
+                plot_sec(self.envelope)
+                plt.savefig(f"{stem}_envelope.png" if dot else f"{output_file}_envelope.png",
+                            dpi=300, bbox_inches="tight")
+                plt.close()
 
     # ------------------------------------------------------------------
     # Visualisation
