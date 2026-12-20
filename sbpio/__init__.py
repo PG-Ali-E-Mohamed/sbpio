@@ -20,9 +20,7 @@ Quick start::
         out_projection="EPSG:32618",
     )
 """
-import warnings
 # This suppresses all warnings
-warnings.filterwarnings("ignore")
 
 from .core import nav, sbp
 from .utils import (
