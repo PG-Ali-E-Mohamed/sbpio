@@ -146,13 +146,13 @@ def enhance(im: np.ndarray, p1: float = 1, p2: float = 99) -> np.ndarray:
     np.ndarray
         Intensity-rescaled image.
     """
-    mn = np.percentile(im, p1)
-    mx = np.percentile(im, p2)
+    mn = np.nanpercentile(im, p1)
+    mx = np.nanpercentile(im, p2)
     return rescale_intensity(im, (mn, mx))
 
 
 def plot_sec(
-    sec_: np.ndarray,
+    sec: np.ndarray,
     enhance_: bool = True,
     p1: float = 1,
     p2: float = 99,
@@ -163,11 +163,11 @@ def plot_sec(
     alpha: float = 1.0,
     **kwargs,
 ):
-    """Display a seismic section using matplotlib.
+    """Display a seismic section.
 
     Parameters
     ----------
-    sec_ : np.ndarray
+    sec : np.ndarray
         2-D seismic section (samples × traces).
     enhance_ : bool
         Apply intensity enhancement before display.
@@ -188,14 +188,13 @@ def plot_sec(
     -------
     matplotlib.image.AxesImage
     """
-    sec = np.nan_to_num(sec_)
+    # sec = np.nan_to_num(sec)
     if newfig:
         plt.figure(figsize=fgsz)
     if enhance_:
         im = enhance(sec, p1, p2)
-        vmx = abs(im).max()
-        return plt.imshow(im, vmin=-vmx, vmax=vmx, cmap=cmap, aspect=aspect, alpha=alpha, **kwargs)
-    vmx = abs(sec).max()
+        return plt.imshow(im, cmap=cmap, aspect=aspect, alpha=alpha, **kwargs)
+    vmx = np.nanmax(abs(sec))
     return plt.imshow(sec, vmin=-vmx, vmax=vmx, cmap=cmap, aspect=aspect, alpha=alpha, **kwargs)
 
 

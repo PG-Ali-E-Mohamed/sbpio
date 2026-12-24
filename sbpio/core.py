@@ -12,6 +12,7 @@ nav
 from __future__ import annotations
 
 import os
+import warnings
 from typing import Optional, Tuple, Union
 from types import SimpleNamespace
 
@@ -350,7 +351,17 @@ class sbp:
             #gained = apply_tvg(self.traces, t_s, method=method)
         gained = apply_tvg(self.traces, t_s, method=mthd, **kwargs)
 
-        gained = np.nan_to_num(gained)
+        n_nan = int(np.isnan(gained).sum())
+        n_posinf = int(np.isposinf(gained).sum())
+        n_neginf = int(np.isneginf(gained).sum())
+        if n_nan or n_posinf or n_neginf:
+            warnings.warn(
+                f"tvg_gain: replaced {n_nan} NaN, {n_posinf} +inf and "
+                f"{n_neginf} -inf value(s) with 0.",
+                UserWarning,
+                stacklevel=2,
+            )
+        gained = np.nan_to_num(gained, nan=0.0, posinf=0.0, neginf=0.0)
 
         if realize:
             self.traces = gained
